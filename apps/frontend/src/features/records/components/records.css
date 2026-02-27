@@ -1,0 +1,538 @@
+/* ═══════════════════════════════════════════════════════════
+   records.css — ported 1:1 dari records-page.html mockup
+   Semua class diprefix "rp-" untuk menghindari konflik global
+   ═══════════════════════════════════════════════════════════ */
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+/* ─── CSS Variables ──────────────────────────────────────── */
+.rp-wrap {
+  --bg: #0d1117;
+  --bg-panel: #161b22;
+  --bg-card: #1c2128;
+  --bg-hover: #21262d;
+  --bg-input: #0d1117;
+  --border: #30363d;
+  --text-1: #e6edf3;
+  --text-2: #8b949e;
+  --text-m: #484f58;
+  --blue: #388bfd;
+  --purple: #a371f7;
+  --orange: #f0883e;
+  --green: #3fb950;
+  --red: #f85149;
+  --yellow: #d29922;
+  --glow-b: rgba(56,139,253,0.15);
+  --glow-p: rgba(163,113,247,0.15);
+  --mono: 'JetBrains Mono', monospace;
+  --ui:   'Rajdhani', sans-serif;
+}
+
+.rp-wrap, .rp-wrap * { box-sizing: border-box; margin: 0; padding: 0; }
+
+.rp-wrap {
+  font-family: var(--ui);
+  background: var(--bg);
+  color: var(--text-1);
+  min-height: 100%;
+  position: relative;
+  z-index: 1;
+}
+
+/* Grid background sama persis dengan mockup */
+.rp-wrap::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(56,139,253,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56,139,253,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ─── Page Header ────────────────────────────────────────── */
+.rp-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 28px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(22,27,34,0.8);
+  backdrop-filter: blur(12px);
+  position: relative;
+  z-index: 10;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.rp-header-left  { display: flex; align-items: center; gap: 16px; }
+.rp-header-right { display: flex; align-items: center; gap: 10px; }
+
+.rp-breadcrumb {
+  font-family: var(--mono); font-size: 11px; color: var(--text-m);
+  letter-spacing: 1px; text-transform: uppercase;
+  display: flex; align-items: center; gap: 6px;
+}
+.rp-breadcrumb-sep    { opacity: 0.4; }
+.rp-breadcrumb-active { color: var(--text-2); }
+
+.rp-title-group { display: flex; flex-direction: column; }
+.rp-title {
+  font-size: 26px; font-weight: 700; color: var(--text-1);
+  letter-spacing: 1px; line-height: 1;
+}
+.rp-subtitle {
+  font-size: 12px; color: var(--text-m); letter-spacing: 2px;
+  text-transform: uppercase; margin-top: 3px; font-family: var(--mono);
+}
+
+/* ─── Buttons ────────────────────────────────────────────── */
+.rp-btn {
+  display: flex; align-items: center; gap: 7px;
+  padding: 8px 18px; border-radius: 6px;
+  font-family: var(--ui); font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+  letter-spacing: 0.5px; border: 1px solid transparent;
+  white-space: nowrap; line-height: 1;
+}
+.rp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.rp-btn-ghost   { background: var(--bg-card); border-color: var(--border); color: var(--text-2); }
+.rp-btn-ghost:hover:not(:disabled) { border-color: var(--blue); color: var(--text-1); }
+.rp-btn-primary { background: var(--blue); color: #fff; }
+.rp-btn-primary:hover:not(:disabled) { background: #58a6ff; box-shadow: 0 0 20px rgba(56,139,253,0.4); }
+.rp-btn-export  { background: linear-gradient(135deg,#a371f7,#388bfd); color: #fff; }
+.rp-btn-export:hover { box-shadow: 0 0 20px rgba(163,113,247,0.4); transform: translateY(-1px); }
+.rp-btn-sm { font-size: 12px; padding: 5px 12px; }
+
+/* Live badge */
+@keyframes rp-pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.rp-live-badge {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 11px; color: var(--green); letter-spacing: 0.5px;
+}
+.rp-live-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 8px var(--green);
+  animation: rp-pulse 2s infinite;
+}
+
+/* ─── Main Content (= .main-content) ────────────────────── */
+.rp-content {
+  position: relative; z-index: 1;
+  padding: 20px 28px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+
+/* ─── Panel base (= .panel) ─────────────────────────────── */
+/* KRITIS: TIDAK pakai overflow:hidden agar dropdown tidak terpotong */
+.rp-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+/* Panel filter punya dropdown, butuh z-index & overflow visible */
+.rp-panel-filter {
+  position: relative;
+  z-index: 20;
+  overflow: visible !important;
+}
+
+.rp-panel-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-bottom: 1px solid var(--border);
+  background: rgba(22,27,34,0.5); border-radius: 10px 10px 0 0;
+  flex-wrap: wrap; gap: 8px;
+}
+.rp-panel-title {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 15px; font-weight: 700; letter-spacing: 0.5px;
+}
+.rp-panel-icon {
+  width: 28px; height: 28px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center; font-size: 14px;
+}
+.rp-icon-blue   { background: var(--glow-b); border: 1px solid rgba(56,139,253,0.3); }
+.rp-icon-purple { background: var(--glow-p); border: 1px solid rgba(163,113,247,0.3); }
+
+.rp-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rp-collapse-btn {
+  background: none; border: none; color: var(--text-m);
+  cursor: pointer; font-size: 13px; padding: 4px 8px; border-radius: 4px; transition: all 0.15s;
+}
+.rp-collapse-btn:hover { color: var(--text-1); background: var(--bg-hover); }
+
+/* ─── Badges ─────────────────────────────────────────────── */
+.rp-badge {
+  padding: 3px 10px; border-radius: 20px;
+  font-size: 11px; font-weight: 700; font-family: var(--mono); letter-spacing: 0.5px;
+}
+.rp-badge-blue   { background: var(--glow-b); color: var(--blue);   border: 1px solid rgba(56,139,253,0.3); }
+.rp-badge-purple { background: var(--glow-p); color: var(--purple); border: 1px solid rgba(163,113,247,0.3); }
+.rp-badge-green  { background: rgba(63,185,80,0.1); color: var(--green); border: 1px solid rgba(63,185,80,0.3); }
+
+/* ─── Error banner ───────────────────────────────────────── */
+.rp-error-banner {
+  padding: 12px 18px; border-radius: 8px;
+  background: rgba(248,81,73,0.08); border: 1px solid rgba(248,81,73,0.3);
+  color: var(--red); font-family: var(--mono); font-size: 13px;
+}
+
+/* ─── Manual Query ───────────────────────────────────────── */
+.rp-query-body {
+  padding: 16px 20px; display: flex; flex-direction: column; gap: 10px;
+}
+.rp-query-label {
+  font-size: 11px; color: var(--text-m); font-family: var(--mono);
+  letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px;
+}
+.rp-query-textarea {
+  width: 100%; background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--green); font-family: var(--mono);
+  font-size: 13px; padding: 12px 16px; resize: vertical; min-height: 72px;
+  outline: none; transition: border-color 0.2s, box-shadow 0.2s; line-height: 1.6;
+}
+.rp-query-textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--glow-b); }
+.rp-query-textarea::placeholder { color: var(--text-m); }
+.rp-query-actions {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+}
+.rp-hint-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.rp-hint-chip {
+  padding: 4px 10px; background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 4px; font-size: 11px; font-family: var(--mono);
+  color: var(--text-m); cursor: pointer; transition: all 0.15s;
+}
+.rp-hint-chip:hover { border-color: var(--blue); color: var(--blue); background: var(--glow-b); }
+
+/* ─── Query Filters body ─────────────────────────────────── */
+.rp-filters-body {
+  padding: 16px 20px; display: flex; flex-direction: column; gap: 10px;
+  /* KRITIS: overflow visible agar dropdown filter tidak terpotong */
+  overflow: visible;
+}
+.rp-filters-empty {
+  text-align: center; padding: 20px;
+  color: var(--text-m); font-size: 13px; font-family: var(--mono);
+}
+
+/* Filter row — grid sama dengan mockup: 80px 1fr 180px 1fr 36px */
+.rp-filter-row {
+  display: grid;
+  grid-template-columns: 80px 1fr 180px 1fr 36px;
+  gap: 8px; align-items: center;
+  background: var(--bg-card); padding: 10px 12px;
+  border-radius: 8px; border: 1px solid var(--border);
+  transition: border-color 0.2s;
+  /* overflow visible agar dropdown bisa keluar dari row */
+  overflow: visible;
+  position: relative;
+}
+.rp-filter-row:hover { border-color: #2d333b; }
+
+.rp-logic-btn {
+  padding: 6px 0; border-radius: 6px; font-size: 12px; font-weight: 700;
+  font-family: var(--mono); text-align: center; cursor: pointer;
+  border: none; letter-spacing: 1px; width: 100%;
+}
+.rp-logic-btn:disabled { opacity: 0.6; cursor: default; }
+.rp-logic-and { background: #a371f7; color: #fff; }
+.rp-logic-or  { background: #f0883e; color: #fff; }
+
+/* Sama dengan .filter-select di mockup */
+.rp-select {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--text-1);
+  font-family: var(--ui); font-size: 14px; font-weight: 500;
+  padding: 7px 10px; outline: none; width: 100%;
+  transition: border-color 0.2s; appearance: none; cursor: pointer;
+}
+.rp-select:focus { border-color: var(--blue); }
+.rp-select option { background: var(--bg-panel); }
+
+/* Sama dengan .filter-input di mockup */
+.rp-filter-input {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--green);
+  font-family: var(--mono); font-size: 12px;
+  padding: 7px 10px; outline: none; width: 100%;
+  transition: border-color 0.2s; cursor: text;
+}
+.rp-filter-input:focus { border-color: var(--blue); }
+.rp-filter-input::placeholder { color: var(--text-m); font-family: var(--ui); }
+
+.rp-filter-exists-ph {
+  font-size: 11px; font-family: var(--mono);
+  color: var(--text-m); padding: 0 8px; font-style: italic;
+}
+
+/* Sama dengan .remove-btn di mockup */
+.rp-remove-btn {
+  width: 28px; height: 28px; border-radius: 6px;
+  background: transparent; border: 1px solid transparent;
+  color: var(--text-m); cursor: pointer; font-size: 16px;
+  display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+}
+.rp-remove-btn:hover { background: rgba(248,81,73,0.1); border-color: rgba(248,81,73,0.3); color: var(--red); }
+
+.rp-filters-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 20px; border-top: 1px solid var(--border);
+  background: rgba(13,17,23,0.3); flex-wrap: wrap; gap: 8px;
+}
+.rp-add-filter-btn {
+  display: flex; align-items: center; gap: 6px; padding: 7px 14px;
+  background: transparent; border: 1px dashed var(--border); border-radius: 6px;
+  color: var(--text-m); font-family: var(--ui); font-size: 13px;
+  font-weight: 600; cursor: pointer; transition: all 0.2s; letter-spacing: 0.5px;
+}
+.rp-add-filter-btn:hover { border-color: var(--blue); color: var(--blue); }
+.rp-filter-controls { display: flex; align-items: center; gap: 8px; }
+.rp-filter-label { font-size: 12px; color: var(--text-m); font-family: var(--mono); }
+
+/* Select kecil untuk time range & page size */
+.rp-select-sm {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--text-2); font-family: var(--mono);
+  font-size: 11px; padding: 6px 10px; outline: none; cursor: pointer;
+  transition: border-color 0.2s; appearance: none;
+}
+.rp-select-sm:focus { border-color: var(--blue); }
+.rp-select-sm option { background: var(--bg-panel); }
+
+/* ─── Field Dropdown (= .field-dropdown-wrap) ─────────────
+   SOLUSI DROPDOWN TERPOTONG:
+   - .rp-field-wrap: position relative, z-index tinggi
+   - .rp-field-menu: position absolute, z-index 9999
+   - Panel & filter-row TIDAK boleh overflow:hidden
+   ──────────────────────────────────────────────────────── */
+.rp-field-wrap {
+  position: relative;
+  z-index: 30; /* di atas semua elemen dalam filter row */
+}
+
+.rp-field-display {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: 6px; padding: 7px 10px; cursor: pointer;
+  transition: border-color 0.2s; font-family: var(--ui);
+  font-size: 14px; font-weight: 500; color: var(--text-1);
+  user-select: none; width: 100%;
+}
+.rp-field-display:hover     { border-color: var(--blue); }
+.rp-field-display.open      { border-color: var(--blue); box-shadow: 0 0 0 3px var(--glow-b); border-radius: 6px 6px 0 0; }
+.rp-field-arrow             { color: var(--text-m); font-size: 10px; flex-shrink: 0; }
+
+.rp-field-menu {
+  position: absolute;
+  top: 100%; left: 0; right: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--blue); border-top: none;
+  border-radius: 0 0 8px 8px;
+  z-index: 9999; /* CRITICAL — harus di atas semua panel lain */
+  box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+  max-height: 260px; overflow-y: auto;
+}
+.rp-field-menu::-webkit-scrollbar { width: 4px; }
+.rp-field-menu::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.rp-field-search {
+  padding: 8px; border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; background: var(--bg-panel); z-index: 1;
+}
+.rp-field-search input {
+  width: 100%; background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: 4px; color: var(--text-1);
+  font-family: var(--ui); font-size: 13px; padding: 6px 10px; outline: none;
+}
+
+.rp-field-group {
+  padding: 6px 12px 2px; font-size: 9px; font-family: var(--mono);
+  font-weight: 700; color: var(--text-m); letter-spacing: 1.5px; text-transform: uppercase;
+}
+.rp-field-option {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; cursor: pointer; font-family: var(--mono);
+  font-size: 12px; color: var(--text-2);
+  transition: background 0.12s; border-bottom: 1px solid rgba(48,54,61,0.3);
+}
+.rp-field-option:hover    { background: var(--glow-b); color: var(--blue); }
+.rp-field-option.selected { background: var(--glow-b); color: var(--blue); }
+
+.rp-field-cat {
+  font-size: 9px; padding: 2px 6px; border-radius: 3px;
+  font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+}
+.rp-cat-suricata { background: rgba(240,136,62,0.15); color: #f0883e; border: 1px solid rgba(240,136,62,0.3); }
+.rp-cat-zeek     { background: rgba(163,113,247,0.15); color: #a371f7; border: 1px solid rgba(163,113,247,0.3); }
+.rp-cat-network  { background: rgba(56,139,253,0.15);  color: #388bfd; border: 1px solid rgba(56,139,253,0.3); }
+.rp-cat-system   { background: rgba(63,185,80,0.15);   color: #3fb950; border: 1px solid rgba(63,185,80,0.3); }
+.rp-field-empty  { padding: 12px; text-align: center; color: var(--text-m); font-size: 12px; }
+
+/* ─── Column Picker ──────────────────────────────────────── */
+.rp-columns-body {
+  padding: 16px 20px; display: flex; flex-direction: column; gap: 12px;
+}
+.rp-col-search { position: relative; }
+.rp-col-search-ico {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  color: var(--text-m); font-size: 14px; pointer-events: none;
+}
+.rp-col-search input {
+  width: 100%; background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--text-1); font-family: var(--ui);
+  font-size: 14px; padding: 8px 12px 8px 34px; outline: none; transition: border-color 0.2s;
+}
+.rp-col-search input:focus { border-color: var(--blue); }
+.rp-col-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 6px; max-height: 180px; overflow-y: auto; padding-right: 4px;
+}
+.rp-col-grid::-webkit-scrollbar { width: 4px; }
+.rp-col-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+.rp-col-toggle {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 6px; cursor: pointer; transition: all 0.15s; user-select: none;
+}
+.rp-col-toggle:hover  { border-color: var(--blue); }
+.rp-col-toggle.active { border-color: rgba(56,139,253,0.5); background: var(--glow-b); }
+.rp-col-cb {
+  width: 14px; height: 14px; border-radius: 3px; border: 2px solid var(--border);
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 700; color: #fff; transition: all 0.15s;
+}
+.rp-col-toggle.active .rp-col-cb { background: var(--blue); border-color: var(--blue); }
+.rp-col-label {
+  font-size: 12px; font-family: var(--mono); color: var(--text-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rp-col-toggle.active .rp-col-label { color: var(--blue); }
+.rp-col-empty { grid-column: 1/-1; text-align: center; color: var(--text-m); font-size: 12px; padding: 12px; }
+
+/* ─── Results Table ──────────────────────────────────────── */
+.rp-results-meta  { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rp-results-count { font-family: var(--mono); font-size: 12px; color: var(--text-m); }
+.rp-results-count strong { color: var(--green); font-weight: 600; }
+
+.rp-table-wrap { overflow-x: auto; }
+.rp-table-wrap::-webkit-scrollbar { height: 6px; }
+.rp-table-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.rp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rp-table thead tr { background: var(--bg-card); }
+
+.rp-th {
+  padding: 11px 14px; text-align: left; font-family: var(--mono);
+  font-size: 11px; font-weight: 600; color: var(--text-m);
+  letter-spacing: 1px; text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap; user-select: none; cursor: pointer;
+}
+.rp-th:hover { color: var(--text-1); }
+.rp-th.sorted { color: var(--blue); }
+.rp-th-cb  { width: 40px; text-align: center; padding: 11px 8px; border-bottom: 1px solid var(--border); background: var(--bg-card); cursor: default; }
+.rp-th-exp { width: 40px; border-bottom: 1px solid var(--border); background: var(--bg-card); }
+.rp-sort-ico { margin-left: 4px; opacity: 0.4; font-size: 9px; }
+.rp-th.sorted .rp-sort-ico { opacity: 1; }
+
+.rp-td {
+  padding: 10px 14px; border-bottom: 1px solid rgba(48,54,61,0.5);
+  font-family: var(--mono); font-size: 12px; color: var(--text-2);
+  white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis;
+}
+.rp-tr { transition: background 0.12s; cursor: pointer; }
+.rp-tr:hover { background: var(--bg-hover); }
+.rp-tr:hover .rp-td { color: var(--text-1); }
+.rp-tr-expanded { background: rgba(56,139,253,0.04); }
+
+/* Cell types */
+.rp-ts  { color: var(--text-m); }
+.rp-sig { color: var(--red); font-weight: 500; }
+.rp-ip  { color: var(--blue); }
+
+.rp-sev { display: inline-flex; align-items: center; gap: 5px; }
+.rp-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.rp-dot-critical { background: var(--red);    box-shadow: 0 0 6px var(--red); }
+.rp-dot-high     { background: var(--red);    box-shadow: 0 0 6px var(--red); }
+.rp-dot-medium   { background: var(--orange); box-shadow: 0 0 6px var(--orange); }
+.rp-dot-low      { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+.rp-dot-info     { background: var(--blue);   box-shadow: 0 0 6px var(--blue); }
+
+.rp-proto {
+  padding: 2px 8px; border-radius: 4px; font-size: 10px;
+  font-weight: 700; letter-spacing: 1px; display: inline-block;
+}
+.rp-proto-tcp  { background: rgba(56,139,253,0.15);  color: #388bfd; border: 1px solid rgba(56,139,253,0.3); }
+.rp-proto-udp  { background: rgba(163,113,247,0.15); color: #a371f7; border: 1px solid rgba(163,113,247,0.3); }
+.rp-proto-icmp { background: rgba(240,136,62,0.15);  color: #f0883e; border: 1px solid rgba(240,136,62,0.3); }
+
+.rp-act-blocked  { color: var(--red);    font-weight: 500; }
+.rp-act-allowed  { color: var(--green);  font-weight: 500; }
+.rp-act-detected { color: var(--orange); font-weight: 500; }
+
+.rp-expand-btn {
+  background: transparent; border: none; color: var(--text-m);
+  cursor: pointer; font-size: 13px; padding: 2px 4px; border-radius: 4px; transition: all 0.15s;
+}
+.rp-expand-btn:hover { color: var(--blue); background: var(--glow-b); }
+
+/* Expanded detail row */
+.rp-detail-row .rp-td { padding: 0; border-bottom: 1px solid var(--border); max-width: none; }
+.rp-expanded-content {
+  background: var(--bg-input); padding: 14px 20px;
+  font-family: var(--mono); font-size: 11px; color: var(--text-2);
+  display: grid; grid-template-columns: repeat(4,1fr); gap: 10px;
+}
+.rp-exp-field { display: flex; flex-direction: column; gap: 3px; }
+.rp-exp-key   { color: var(--text-m); font-size: 10px; letter-spacing: 0.5px; }
+.rp-exp-val   { color: var(--text-1); word-break: break-all; }
+
+/* Empty state */
+.rp-empty-state {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 60px 20px; gap: 12px;
+}
+.rp-empty-ico   { font-size: 48px; opacity: 0.15; filter: grayscale(1); }
+.rp-empty-title { font-size: 16px; font-weight: 600; color: var(--text-m); letter-spacing: 1px; }
+.rp-empty-sub   { font-size: 13px; color: var(--text-m); font-family: var(--mono); opacity: 0.6; }
+
+/* ─── Pagination ─────────────────────────────────────────── */
+.rp-pagination {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-top: 1px solid var(--border);
+  background: rgba(13,17,23,0.3); flex-wrap: wrap; gap: 8px;
+}
+.rp-pag-left  { display: flex; align-items: center; gap: 8px; }
+.rp-pag-info  { font-family: var(--mono); font-size: 11px; color: var(--text-m); }
+.rp-pag-ctrl  { display: flex; align-items: center; gap: 4px; }
+.rp-pag-label { font-family: var(--mono); font-size: 11px; color: var(--text-m); }
+
+.rp-page-btn {
+  min-width: 32px; height: 32px; padding: 0 10px; border-radius: 6px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  color: var(--text-2); font-family: var(--mono); font-size: 12px;
+  cursor: pointer; transition: all 0.15s;
+  display: flex; align-items: center; justify-content: center;
+}
+.rp-page-btn:hover:not(:disabled) { border-color: var(--blue); color: var(--text-1); }
+.rp-page-btn.active   { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 700; }
+.rp-page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.rp-page-btn.ellipsis { background: transparent; border-color: transparent; color: var(--text-m); cursor: default; }
+
+/* ─── Scrollbar global dalam wrap ───────────────────────── */
+.rp-wrap ::-webkit-scrollbar { width: 6px; height: 6px; }
+.rp-wrap ::-webkit-scrollbar-track { background: transparent; }
+.rp-wrap ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* ─── Responsive ─────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .rp-filter-row { grid-template-columns: 70px 1fr; }
+  .rp-filter-row > *:nth-child(3),
+  .rp-filter-row > *:nth-child(4) { grid-column: 1/-1; }
+  .rp-expanded-content { grid-template-columns: repeat(2,1fr); }
+  .rp-content { padding: 14px 16px; }
+  .rp-page-header { padding: 14px 16px; }
+}

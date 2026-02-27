@@ -1,0 +1,108 @@
+/* Sidebar Theme Override */
+.sidebar,
+.app-sidebar,
+aside,
+nav.sidebar,
+[class*="sidebar"],
+[class*="Sidebar"] {
+  background-color: var(--bg-cyber-dark) !important;
+  border-color: var(--border-color) !important;
+}
+
+/* Sidebar items */
+.sidebar-item,
+.menu-item,
+.nav-item,
+[class*="sidebar"] a,
+[class*="Sidebar"] a {
+  color: var(--text-secondary) !important;
+}
+
+.sidebar-item:hover,
+.menu-item:hover,
+.nav-item:hover,
+[class*="sidebar"] a:hover,
+[class*="Sidebar"] a:hover {
+  background-color: var(--hover-bg) !important;
+  color: var(--accent-primary) !important;
+}
+
+.sidebar-item.active,
+.menu-item.active,
+.nav-item.active,
+[class*="sidebar"] a.active,
+[class*="Sidebar"] a.active {
+  background-color: var(--hover-bg) !important;
+  color: var(--accent-primary) !important;
+  border-left-color: var(--accent-primary) !important;
+}
+
+/* Sidebar header/title */
+.sidebar-header,
+.sidebar h1,
+.sidebar h2,
+.sidebar h3,
+[class*="sidebar"] h1,
+[class*="sidebar"] h2,
+[class*="sidebar"] h3 {
+  color: var(--accent-primary) !important;
+}
+
+/* Sidebar logo */
+.sidebar-logo,
+.logo {
+  color: var(--accent-primary) !important;
+}
+
+/* Sidebar icons */
+.sidebar-icon,
+.menu-icon,
+[class*="sidebar"] svg,
+[class*="sidebar"] .icon {
+  color: var(--text-secondary) !important;
+}
+
+.sidebar-item:hover .sidebar-icon,
+.menu-item:hover .menu-icon,
+[class*="sidebar"] a:hover svg,
+[class*="sidebar"] a:hover .icon {
+  color: var(--accent-primary) !important;
+}
+
+/* Sidebar sections */
+.sidebar-section {
+  border-color: var(--border-color) !important;
+}
+
+.sidebar-section-title {
+  color: var(--text-muted) !important;
+}
+
+/* Light mode specific */
+[data-theme='light'] .sidebar,
+[data-theme='light'] .app-sidebar,
+[data-theme='light'] aside,
+[data-theme='light'] nav.sidebar {
+  background-color: #ffffff !important;
+  border-color: var(--border-color) !important;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.05) !important;
+}
+
+[data-theme='light'] .sidebar-item,
+[data-theme='light'] .menu-item,
+[data-theme='light'] .nav-item {
+  color: var(--text-primary) !important;
+}
+
+[data-theme='light'] .sidebar-item:hover,
+[data-theme='light'] .menu-item:hover,
+[data-theme='light'] .nav-item:hover {
+  background-color: #f1f5f9 !important;
+}
+
+[data-theme='light'] .sidebar-item.active,
+[data-theme='light'] .menu-item.active,
+[data-theme='light'] .nav-item.active {
+  background-color: #e0f2fe !important;
+  color: var(--accent-primary) !important;
+}

@@ -1,0 +1,13 @@
+.git
+*.md
+Dockerfile
+*.bak
+*.tmp
+*.swp
+*~
+main
+server
+*.exe
+.DS_Store
+.vscode
+.idea

@@ -1,0 +1,658 @@
+package repository
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/opensearch-project/opensearch-go/v2"
+	"github.com/opensearch-project/opensearch-go/v2/opensearchapi"
+
+	"backend/internal/overview/model"
+)
+
+type overviewRepositoryImpl struct {
+	client    *opensearch.Client
+	timeRange time.Duration // Konfigurasi untuk time range yang bisa di-adjust
+}
+
+func NewOverviewRepositoryImpl(client *opensearch.Client) OverviewRepository {
+	return &overviewRepositoryImpl{
+		client:    client,
+		timeRange: 24 * time.Hour, // Default 24 jam, bisa dikonfigurasi
+	}
+}
+
+// NewOverviewRepositoryWithTimeRange membuat repository dengan custom time range
+func NewOverviewRepositoryWithTimeRange(client *opensearch.Client, timeRange time.Duration) OverviewRepository {
+	return &overviewRepositoryImpl{
+		client:    client,
+		timeRange: timeRange,
+	}
+}
+
+func (r *overviewRepositoryImpl) GetOverviewData(ctx context.Context) (*model.Overview, error) {
+	// OPTIMASI KRUSIAL: Batasi query hanya untuk time range tertentu
+	// Kita tetap menghitung pastTime untuk keperluan logging atau jika ingin presisi absolute
+	now := time.Now()
+	_ = now.Add(-r.timeRange) // Gunakan blank identifier jika tidak dipakai di query string
+	
+	query := map[string]interface{}{
+		"size": int(10),
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				// Filter di-execute PERTAMA sebelum aggregations
+				"filter": []map[string]interface{}{
+					{
+						"range": map[string]interface{}{
+							"@timestamp": map[string]interface{}{
+								// Opsi 1: Relative time (sangat disarankan untuk caching)
+								// Menggunakan "/h" membuat query statis selama 1 jam, meningkatkan Cache Hit di OpenSearch
+								"gte": "now-24h/h", 
+								"lte": "now/h",
+							},
+						},
+					},
+					{
+						"term": map[string]interface{}{
+							"event.kind": "alert",
+						},
+					},
+				},
+			},
+		},
+		"aggs": map[string]interface{}{
+			"total_events": map[string]interface{}{
+				"value_count": map[string]interface{}{
+					"field": "@timestamp",
+				},
+			},
+			"total_threats": map[string]interface{}{
+				"value_count": map[string]interface{}{
+					"field": "alert.signature",
+				},
+			},
+			"unique_ips": map[string]interface{}{
+				"cardinality": map[string]interface{}{
+					"field":               "destination.ip",
+					"precision_threshold": 40000,
+				},
+			},
+			"timeline": map[string]interface{}{
+				"date_histogram": map[string]interface{}{
+					"field":             "@timestamp",
+					"calendar_interval": "1h",
+					"min_doc_count":     0,
+					"format":            "strict_date_optional_time",
+				},
+			},
+			"threat_categories": map[string]interface{}{
+				"terms": map[string]interface{}{
+					"field":         "alert.category",
+					"size":          10,
+					"min_doc_count": 1,
+				},
+			},
+			"top_countries": map[string]interface{}{
+				"terms": map[string]interface{}{
+					"field":         "destination.geo.country_iso_code",
+					"size":          6,
+					"min_doc_count": 1,
+				},
+			},
+			"protocol_distribution": map[string]interface{}{
+				"terms": map[string]interface{}{
+					"field":         "network.transport",
+					"size":          5,
+					"min_doc_count": 1,
+				},
+			},
+			"top_talkers": map[string]interface{}{
+				"terms": map[string]interface{}{
+					"field": "source.ip",
+					"size":  10,
+					"order": map[string]interface{}{
+						"_count": "desc",
+					},
+					"min_doc_count": 10,
+				},
+				"aggs": map[string]interface{}{
+					"total_bytes_sent": map[string]interface{}{
+						"sum": map[string]interface{}{
+							"field": "source.bytes",
+						},
+					},
+					"total_bytes_received": map[string]interface{}{
+						"sum": map[string]interface{}{
+							"field": "destination.bytes",
+						},
+					},
+				},
+			},
+			"critical_incidents": map[string]interface{}{
+				"filter": map[string]interface{}{
+					"term": map[string]interface{}{
+						"alert.severity": 1,
+					},
+				},
+			},
+			"high_incidents": map[string]interface{}{
+				"filter": map[string]interface{}{
+					"term": map[string]interface{}{
+						"alert.severity": 2,
+					},
+				},
+			},
+			"medium_incidents": map[string]interface{}{
+				"filter": map[string]interface{}{
+					"term": map[string]interface{}{
+						"alert.severity": 3,
+					},
+				},
+			},
+			"blocked_ips": map[string]interface{}{
+				"filter": map[string]interface{}{
+					"term": map[string]interface{}{
+						"alert.action": "blocked",
+					},
+				},
+			},
+			"avg_response_time": map[string]interface{}{
+				"avg": map[string]interface{}{
+					"field": "event.duration",
+				},
+			},
+			"total_network_bytes": map[string]interface{}{
+				"sum": map[string]interface{}{
+					"field": "network.bytes",
+				},
+			},
+		},
+		"sort": []map[string]interface{}{
+			{
+				"@timestamp": map[string]interface{}{
+					"order": "desc",
+				},
+			},
+		},
+		"track_total_hits": false,
+	}
+
+	queryBytes, err := json.Marshal(query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal query: %w", err)
+	}
+
+	req := opensearchapi.SearchRequest{
+		Index:      []string{"ndr-suricata-*", "ndr-zeek-*"},
+		Body:       bytes.NewReader(queryBytes),
+		Preference: "_local", // Optimasi untuk shard local
+	}
+
+	res, err := req.Do(ctx, r.client)
+	if err != nil {
+		return nil, fmt.Errorf("opensearch connection error: %w", err)
+	}
+	defer res.Body.Close()
+
+	if res.IsError() {
+		return nil, fmt.Errorf("opensearch error [%s]: %s", res.Status(), res.String())
+	}
+
+	var result map[string]interface{}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	aggs, ok := result["aggregations"].(map[string]interface{})
+	if !ok || aggs == nil {
+		return r.buildEmptyOverview(), nil
+	}
+
+	return &model.Overview{
+		LastUpdate:            time.Now().Format(time.RFC3339),
+		Stats:                 r.extractStats(aggs),
+		Timeline:              r.extractTimeline(aggs),
+		ThreatCategories:      r.extractCategories(aggs),
+		RecentCriticalThreats: r.extractRecentThreats(result),
+		TopCountries:          r.extractCountries(aggs),
+		ProtocolDistribution:  r.extractProtocols(aggs),
+		TopTalkers:            r.extractTopTalkers(aggs),
+	}, nil
+}
+
+// Helper function untuk mengembalikan data kosong
+func (r *overviewRepositoryImpl) buildEmptyOverview() *model.Overview {
+	return &model.Overview{
+		LastUpdate:            time.Now().Format(time.RFC3339),
+		Stats:                 model.Stats{},
+		Timeline:              []model.TimelinePoint{},
+		ThreatCategories:      []model.CategoryBucket{},
+		TopCountries:          []model.CountryBucket{},
+		ProtocolDistribution:  []model.ProtocolBucket{},
+		RecentCriticalThreats: []model.RecentThreat{},
+		TopTalkers:            []model.TopTalker{},
+	}
+}
+
+// Extract stats dengan nil checks dan type assertions yang aman
+func (r *overviewRepositoryImpl) extractStats(aggs map[string]interface{}) model.Stats {
+	stats := model.Stats{}
+
+	// Total Events
+	if totalEvents, ok := aggs["total_events"].(map[string]interface{}); ok && totalEvents != nil {
+		if val, ok := totalEvents["value"].(float64); ok {
+			stats.TotalEvents = int64(val)
+		}
+	}
+
+	// Total Threats
+	if totalThreats, ok := aggs["total_threats"].(map[string]interface{}); ok && totalThreats != nil {
+		if val, ok := totalThreats["value"].(float64); ok {
+			stats.TotalThreats = int64(val)
+		}
+	}
+
+	// Unique IPs
+	if uniqueIps, ok := aggs["unique_ips"].(map[string]interface{}); ok && uniqueIps != nil {
+		if val, ok := uniqueIps["value"].(float64); ok {
+			stats.UniqueIps = int64(val)
+		}
+	}
+
+	// Critical Incidents
+	if criticalInc, ok := aggs["critical_incidents"].(map[string]interface{}); ok && criticalInc != nil {
+		if val, ok := criticalInc["doc_count"].(float64); ok {
+			stats.CriticalIncidents = int64(val)
+		}
+	}
+
+	// High Incidents
+	if highInc, ok := aggs["high_incidents"].(map[string]interface{}); ok && highInc != nil {
+		if val, ok := highInc["doc_count"].(float64); ok {
+			stats.HighIncidents = int64(val)
+		}
+	}
+
+	// Medium Incidents
+	if mediumInc, ok := aggs["medium_incidents"].(map[string]interface{}); ok && mediumInc != nil {
+		if val, ok := mediumInc["doc_count"].(float64); ok {
+			stats.MediumIncidents = int64(val)
+		}
+	}
+
+	// Blocked IPs
+	if blockedIps, ok := aggs["blocked_ips"].(map[string]interface{}); ok && blockedIps != nil {
+		if val, ok := blockedIps["doc_count"].(float64); ok {
+			stats.BlockedIps = int64(val)
+		}
+	}
+
+	// Average Response Time
+	if avgResponseTime, ok := aggs["avg_response_time"].(map[string]interface{}); ok && avgResponseTime != nil {
+		if val, ok := avgResponseTime["value"].(float64); ok {
+			stats.AvgResponseTimeMs = val
+		}
+	}
+
+	// Network Throughput (convert bytes to Gbps for the time range)
+	if totalBytes, ok := aggs["total_network_bytes"].(map[string]interface{}); ok && totalBytes != nil {
+		if val, ok := totalBytes["value"].(float64); ok {
+			// Convert bytes to gigabits per second over time range
+			// bytes -> bits -> gigabits -> per second
+			timeRangeSeconds := r.timeRange.Seconds()
+			stats.NetworkThroughput = (val * 8) / (1e9 * timeRangeSeconds)
+		}
+	}
+
+	// Events per hour (calculate from total events over time range)
+	if stats.TotalEvents > 0 {
+		hours := r.timeRange.Hours()
+		if hours > 0 {
+			stats.EventsPerHour = float64(stats.TotalEvents) / hours
+		}
+	}
+
+	return stats
+}
+
+// Extract timeline data
+func (r *overviewRepositoryImpl) extractTimeline(aggs map[string]interface{}) []model.TimelinePoint {
+	var timeline []model.TimelinePoint
+
+	timelineAgg, ok := aggs["timeline"].(map[string]interface{})
+	if !ok || timelineAgg == nil {
+		return timeline
+	}
+
+	buckets, ok := timelineAgg["buckets"].([]interface{})
+	if !ok {
+		return timeline
+	}
+
+	for _, b := range buckets {
+		bucket, ok := b.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		ts := time.Now()
+		// Try key_as_string first
+		if keyStr, ok := bucket["key_as_string"].(string); ok {
+			if parsed, err := time.Parse(time.RFC3339, keyStr); err == nil {
+				ts = parsed
+			}
+		} else if key, ok := bucket["key"].(float64); ok {
+			// Fallback to epoch milliseconds
+			ts = time.Unix(0, int64(key)*int64(time.Millisecond))
+		}
+
+		count := int64(0)
+		if docCount, ok := bucket["doc_count"].(float64); ok {
+			count = int64(docCount)
+		}
+
+		timeline = append(timeline, model.TimelinePoint{
+			Timestamp: ts,
+			Count:     count,
+		})
+	}
+
+	return timeline
+}
+
+// Extract threat categories
+func (r *overviewRepositoryImpl) extractCategories(aggs map[string]interface{}) []model.CategoryBucket {
+	var categories []model.CategoryBucket
+
+	catAgg, ok := aggs["threat_categories"].(map[string]interface{})
+	if !ok || catAgg == nil {
+		return categories
+	}
+
+	buckets, ok := catAgg["buckets"].([]interface{})
+	if !ok {
+		return categories
+	}
+
+	for _, b := range buckets {
+		bucket, ok := b.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		key := ""
+		if k, ok := bucket["key"].(string); ok {
+			key = k
+		}
+
+		count := int64(0)
+		if docCount, ok := bucket["doc_count"].(float64); ok {
+			count = int64(docCount)
+		}
+
+		categories = append(categories, model.CategoryBucket{
+			Key:   key,
+			Count: count,
+		})
+	}
+
+	return categories
+}
+
+// Extract top countries
+func (r *overviewRepositoryImpl) extractCountries(aggs map[string]interface{}) []model.CountryBucket {
+	var countries []model.CountryBucket
+
+	countryAgg, ok := aggs["top_countries"].(map[string]interface{})
+	if !ok || countryAgg == nil {
+		return countries
+	}
+
+	buckets, ok := countryAgg["buckets"].([]interface{})
+	if !ok {
+		return countries
+	}
+
+	for _, b := range buckets {
+		bucket, ok := b.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		key := ""
+		if k, ok := bucket["key"].(string); ok {
+			key = k
+		}
+
+		count := int64(0)
+		if docCount, ok := bucket["doc_count"].(float64); ok {
+			count = int64(docCount)
+		}
+
+		countries = append(countries, model.CountryBucket{
+			Key:   key,
+			Count: count,
+		})
+	}
+
+	return countries
+}
+
+// Extract protocol distribution
+func (r *overviewRepositoryImpl) extractProtocols(aggs map[string]interface{}) []model.ProtocolBucket {
+	var protocols []model.ProtocolBucket
+
+	protoAgg, ok := aggs["protocol_distribution"].(map[string]interface{})
+	if !ok || protoAgg == nil {
+		return protocols
+	}
+
+	buckets, ok := protoAgg["buckets"].([]interface{})
+	if !ok {
+		return protocols
+	}
+
+	for _, b := range buckets {
+		bucket, ok := b.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		key := ""
+		if k, ok := bucket["key"].(string); ok {
+			key = k
+		}
+
+		count := int64(0)
+		if docCount, ok := bucket["doc_count"].(float64); ok {
+			count = int64(docCount)
+		}
+
+		protocols = append(protocols, model.ProtocolBucket{
+			Key:   key,
+			Count: count,
+		})
+	}
+
+	return protocols
+}
+
+// Perbaikan: Extract Top Talkers dari aggregasi
+func (r *overviewRepositoryImpl) extractTopTalkers(aggs map[string]interface{}) []model.TopTalker {
+	var topTalkers []model.TopTalker
+
+	topTalkersAgg, ok := aggs["top_talkers"].(map[string]interface{})
+	if !ok || topTalkersAgg == nil {
+		return topTalkers
+	}
+
+	buckets, ok := topTalkersAgg["buckets"].([]interface{})
+	if !ok {
+		return topTalkers
+	}
+
+	for i, b := range buckets {
+		bucket, ok := b.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		ip := ""
+		if k, ok := bucket["key"].(string); ok {
+			ip = k
+		}
+
+		connections := int64(0)
+		if docCount, ok := bucket["doc_count"].(float64); ok {
+			connections = int64(docCount)
+		}
+
+		dataSent := "0 B"
+		if sentAgg, ok := bucket["total_bytes_sent"].(map[string]interface{}); ok {
+			if val, ok := sentAgg["value"].(float64); ok {
+				dataSent = formatBytes(int64(val))
+			}
+		}
+
+		dataReceived := "0 B"
+		if recvAgg, ok := bucket["total_bytes_received"].(map[string]interface{}); ok {
+			if val, ok := recvAgg["value"].(float64); ok {
+				dataReceived = formatBytes(int64(val))
+			}
+		}
+
+		// Calculate simple risk score based on connections
+		riskScore := calculateRiskScore(connections)
+		riskLevel := getRiskLevel(riskScore)
+
+		topTalkers = append(topTalkers, model.TopTalker{
+			Rank:         i + 1,
+			Ip:           ip,
+			Hostname:     fmt.Sprintf("host-%s", ip), // Bisa diganti dengan reverse DNS lookup
+			Connections:  connections,
+			DataSent:     dataSent,
+			DataReceived: dataReceived,
+			RiskScore:    riskScore,
+			RiskLevel:    riskLevel,
+		})
+
+		// Limit to top 10
+		if i >= 9 {
+			break
+		}
+	}
+
+	return topTalkers
+}
+
+// Extract recent threats from hits
+func (r *overviewRepositoryImpl) extractRecentThreats(result map[string]interface{}) []model.RecentThreat {
+	var recent []model.RecentThreat
+
+	hits, ok := result["hits"].(map[string]interface{})
+	if !ok {
+		return recent
+	}
+
+	hitsArray, ok := hits["hits"].([]interface{})
+	if !ok {
+		return recent
+	}
+
+	for _, hit := range hitsArray {
+		h, ok := hit.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		source, ok := h["_source"].(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		threat := model.RecentThreat{
+			Timestamp: time.Now().Format(time.RFC3339),
+			Source:    "Suricata",
+			Status:    "Active",
+		}
+
+		if ts, ok := source["@timestamp"].(string); ok {
+			threat.Timestamp = ts
+		}
+		if srcIp, ok := source["source"].(map[string]interface{}); ok {
+			if ip, ok := srcIp["ip"].(string); ok {
+				threat.SourceIp = ip
+			}
+		}
+		if destIp, ok := source["destination"].(map[string]interface{}); ok {
+			if ip, ok := destIp["ip"].(string); ok {
+				threat.DestIp = ip
+			}
+		}
+
+		if alert, ok := source["alert"].(map[string]interface{}); ok {
+			if sig, ok := alert["signature"].(string); ok {
+				threat.Alert = sig
+			}
+			// Perbaikan: Handle severity sebagai integer atau float dengan benar
+			if sev, ok := alert["severity"].(float64); ok {
+				// Cast ke int untuk menghindari masalah pembulatan
+				threat.Severity = strconv.Itoa(int(sev))
+			} else if sev, ok := alert["severity"].(int); ok {
+				threat.Severity = strconv.Itoa(sev)
+			}
+		}
+
+		recent = append(recent, threat)
+	}
+
+	return recent
+}
+
+// Helper function untuk format bytes
+func formatBytes(bytes int64) string {
+	const unit = 1024
+	if bytes < unit {
+		return fmt.Sprintf("%d B", bytes)
+	}
+	div, exp := int64(unit), 0
+	for n := bytes / unit; n >= unit; n /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB", float64(bytes)/float64(div), "KMGTPE"[exp])
+}
+
+// Helper function untuk menghitung risk score sederhana
+func calculateRiskScore(connections int64) int {
+	// Simple risk calculation based on connection count
+	// You can enhance this with more sophisticated logic
+	if connections > 10000 {
+		return 90
+	} else if connections > 5000 {
+		return 75
+	} else if connections > 1000 {
+		return 60
+	} else if connections > 500 {
+		return 45
+	} else if connections > 100 {
+		return 30
+	}
+	return 15
+}
+
+// Helper function untuk mendapatkan risk level
+func getRiskLevel(score int) string {
+	if score >= 80 {
+		return "Critical"
+	} else if score >= 60 {
+		return "High"
+	} else if score >= 40 {
+		return "Medium"
+	}
+	return "Low"
+}

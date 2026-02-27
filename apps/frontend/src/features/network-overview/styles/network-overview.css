@@ -1,0 +1,371 @@
+/* Network Overview Specific Styles */
+
+/* Topology Visualization */
+.topology-container {
+    background: rgba(20, 30, 60, 0.4);
+    border-radius: 12px;
+    padding: 30px;
+    margin-top: 20px;
+}
+
+.topology-layer {
+    margin-bottom: 20px;
+}
+
+.layer-title {
+    text-align: center;
+    font-size: 0.9rem;
+    color: #8891a3;
+    margin-bottom: 15px;
+    font-weight: 600;
+}
+
+.topology-nodes {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.topo-node {
+    background: rgba(10, 14, 39, 0.8);
+    border: 2px solid;
+    border-radius: 12px;
+    padding: 20px;
+    min-width: 150px;
+    text-align: center;
+    transition: all 0.3s ease;
+}
+
+.topo-node:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0, 255, 255, 0.3);
+}
+
+.topo-node.gateway {
+    border-color: #00ffff;
+}
+
+.topo-node.core {
+    border-color: #00ff88;
+}
+
+.topo-node.dist {
+    border-color: #ffaa00;
+}
+
+.topo-node.access {
+    border-color: #aa00ff;
+}
+
+.topo-node.online {
+    border-color: #00ff88;
+}
+
+.topo-node.warning {
+    border-color: #ffaa00;
+}
+
+.topo-node.offline {
+    border-color: #ff0055;
+}
+
+.node-icon {
+    font-size: 2rem;
+    margin-bottom: 10px;
+}
+
+.node-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #e8edf4;
+    margin-bottom: 8px;
+}
+
+.node-status {
+    font-size: 0.8rem;
+    padding: 4px 10px;
+    border-radius: 10px;
+    display: inline-block;
+}
+
+.node-status.online {
+    background: rgba(0, 255, 136, 0.2);
+    color: #00ff88;
+}
+
+.node-status.warning {
+    background: rgba(255, 170, 0, 0.2);
+    color: #ffaa00;
+}
+
+.node-status.offline {
+    background: rgba(255, 0, 85, 0.2);
+    color: #ff0055;
+}
+
+.topology-connector {
+    text-align: center;
+    font-size: 2rem;
+    color: #00ffff;
+    margin: 10px 0;
+}
+
+/* Network Segments */
+.segments-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.segment-card {
+    background: rgba(20, 30, 60, 0.6);
+    border: 2px solid rgba(0, 255, 255, 0.2);
+    border-radius: 12px;
+    padding: 20px;
+    transition: all 0.3s ease;
+}
+
+.segment-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0, 255, 255, 0.3);
+    border-color: rgba(0, 255, 255, 0.5);
+}
+
+.seg-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.seg-icon {
+    font-size: 1.5rem;
+}
+
+.seg-name {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #00ffff;
+}
+
+.seg-info {
+    margin-bottom: 15px;
+}
+
+.seg-stat {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.seg-label {
+    font-size: 0.85rem;
+    color: #8891a3;
+}
+
+.seg-value {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #e8edf4;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.seg-status {
+    text-align: center;
+    padding: 6px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.seg-status.active {
+    background: rgba(0, 255, 136, 0.2);
+    color: #00ff88;
+}
+
+/* Health Status Colors */
+.health-excellent {
+    color: #00ff88;
+    font-weight: 600;
+}
+
+.health-good {
+    color: #00ffff;
+    font-weight: 600;
+}
+
+.health-warning {
+    color: #ffaa00;
+    font-weight: 600;
+}
+
+.health-critical {
+    color: #ff0055;
+    font-weight: 600;
+}
+
+/* Charts */
+.chart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.chart-card {
+    background: rgba(20, 30, 60, 0.6);
+    border: 2px solid rgba(0, 255, 255, 0.2);
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.chart-card h3 {
+    margin-bottom: 20px;
+    color: #00ffff;
+}
+
+.chart-container-inner {
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Rank Badges */
+.rank-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.rank-badge.rank-1 {
+    background: linear-gradient(135deg, #ffd700, #ffed4e);
+    color: #000;
+}
+
+.rank-badge.rank-2 {
+    background: linear-gradient(135deg, #c0c0c0, #e8e8e8);
+    color: #000;
+}
+
+.rank-badge.rank-3 {
+    background: linear-gradient(135deg, #cd7f32, #e8a87c);
+    color: #000;
+}
+
+/* Action Buttons */
+.action-btn {
+    padding: 6px 16px;
+    background: rgba(0, 255, 255, 0.1);
+    border: 1px solid #00ffff;
+    border-radius: 6px;
+    color: #00ffff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.action-btn:hover {
+    background: rgba(0, 255, 255, 0.2);
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+}
+
+/* Dashboard Header */
+.dashboard-header {
+    margin-bottom: 30px;
+}
+
+.last-update {
+    display: inline-block;
+    padding: 8px 16px;
+    background: rgba(0, 255, 255, 0.1);
+    border: 1px solid rgba(0, 255, 255, 0.3);
+    border-radius: 8px;
+    color: #8891a3;
+    font-size: 0.9rem;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* Error Container */
+.error-container {
+    text-align: center;
+    padding: 60px 20px;
+    background: rgba(20, 30, 60, 0.6);
+    border: 2px solid rgba(255, 0, 85, 0.3);
+    border-radius: 12px;
+    margin: 40px auto;
+    max-width: 600px;
+}
+
+.error-container h2 {
+    color: #ff0055;
+    margin-bottom: 15px;
+}
+
+.error-container p {
+    color: #8891a3;
+    font-size: 1rem;
+}
+
+/* Responsive Design */
+@media (max-width: 1200px) {
+    .chart-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .segments-grid {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .topology-nodes {
+        flex-direction: column;
+        align-items: center;
+    }
+    
+    .topo-node {
+        min-width: 200px;
+    }
+    
+    .segments-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    table {
+        font-size: 0.85rem;
+    }
+    
+    .stat-card {
+        padding: 15px;
+    }
+}
+
+/* Animations */
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.7;
+    }
+}
+
+.node-status.online {
+    animation: pulse 2s ease-in-out infinite;
+}
+
+/* Table Specific for Network Overview */
+table code {
+    background: rgba(0, 255, 255, 0.1);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    color: #00ffff;
+}

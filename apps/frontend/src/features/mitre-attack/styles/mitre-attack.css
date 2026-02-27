@@ -1,0 +1,334 @@
+:root {
+  --bg-primary: #0a0e1a;
+  --bg-card: rgba(20, 30, 60, 0.6);
+  --text-primary: #e0e6ed;
+  --text-secondary: #8891a3;
+  --accent-cyan: #00ffff;
+  --accent-red: #ff0066;
+  --border-color: rgba(0, 255, 255, 0.2);
+}
+
+.mitre-attack-dashboard {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 30px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid var(--border-color);
+}
+
+.dashboard-header h2 {
+  font-size: 2.5rem;
+  margin-bottom: 10px;
+  background: linear-gradient(135deg, #ff0066, #aa00ff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.dashboard-header p {
+  color: var(--text-secondary);
+  font-size: 1.1rem;
+  margin-bottom: 10px;
+}
+
+.last-update {
+  display: inline-block;
+  padding: 6px 12px;
+  background: rgba(0, 255, 255, 0.1);
+  border-radius: 6px;
+  font-size: 0.9rem;
+  color: var(--accent-cyan);
+}
+
+.time-range-selector {
+  display: flex;
+  gap: 10px;
+}
+
+.time-range-selector button {
+  padding: 10px 20px;
+  background: rgba(0, 255, 255, 0.1);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.time-range-selector button.active {
+  background: var(--accent-cyan);
+  color: var(--bg-primary);
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 2px solid;
+  border-radius: 12px;
+  padding: 20px;
+  transition: all 0.3s ease;
+}
+
+.stat-card.critical { border-color: #ff0066; }
+.stat-card.warning { border-color: #ffaa00; }
+.stat-card.info { border-color: #00ffff; }
+.stat-card.success { border-color: #00ff88; }
+
+.stat-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.stat-value {
+  font-size: 2.5rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.table-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 25px;
+  margin-bottom: 30px;
+}
+
+.table-card h3 {
+  font-size: 1.4rem;
+  margin-bottom: 20px;
+  color: var(--accent-cyan);
+}
+
+.attack-matrix {
+  width: 100%;
+  min-width: 1000px;
+  border-collapse: collapse;
+}
+
+.tactic-header {
+  padding: 15px 10px;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #00ffff;
+  border: 1px solid rgba(0, 255, 255, 0.2);
+  min-width: 150px;
+}
+
+.technique-cell {
+  padding: 15px 10px;
+  text-align: center;
+  border: 1px solid rgba(0, 255, 255, 0.1);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.technique-cell:hover {
+  transform: scale(1.05);
+  box-shadow: 0 4px 15px rgba(0, 255, 255, 0.3);
+}
+
+.technique-name {
+  font-size: 0.85rem;
+  margin-bottom: 5px;
+}
+
+.technique-count {
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.heat-critical {
+  background: rgba(255, 0, 102, 0.3);
+  color: #ff0066;
+}
+
+.heat-high {
+  background: rgba(255, 170, 0, 0.3);
+  color: #ffaa00;
+}
+
+.heat-med {
+  background: rgba(0, 255, 255, 0.3);
+  color: #00ffff;
+}
+
+.heat-low {
+  background: rgba(0, 255, 136, 0.3);
+  color: #00ff88;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table thead {
+  background: rgba(0, 255, 255, 0.1);
+}
+
+table th {
+  padding: 12px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--accent-cyan);
+  border-bottom: 2px solid var(--border-color);
+}
+
+table td {
+  padding: 12px;
+  border-bottom: 1px solid rgba(136, 145, 163, 0.1);
+}
+
+code {
+  background: rgba(0, 255, 255, 0.1);
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent-cyan);
+}
+
+.severity-critical { color: #ff0066; font-weight: 600; }
+.severity-high { color: #ff6600; font-weight: 600; }
+.severity-medium { color: #ffaa00; font-weight: 600; }
+.severity-low { color: #00ffff; font-weight: 600; }
+
+.mitigation-active-mitigation { color: #00ff88; font-weight: 600; }
+.mitigation-partially-mitigated { color: #ffaa00; font-weight: 600; }
+
+.mitigation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+  margin-top: 15px;
+}
+
+.mitigation-card {
+  background: rgba(20, 30, 60, 0.6);
+  border: 1px solid rgba(0, 255, 255, 0.2);
+  border-radius: 12px;
+  padding: 20px;
+  transition: all 0.3s ease;
+}
+
+.mitigation-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 25px rgba(0, 255, 255, 0.2);
+}
+
+.mitigation-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.mitigation-icon {
+  font-size: 2rem;
+}
+
+.mitigation-status {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.mitigation-status.active {
+  background: rgba(0, 255, 136, 0.2);
+  color: #00ff88;
+  border: 1px solid #00ff88;
+}
+
+.mitigation-status.pending {
+  background: rgba(255, 170, 0, 0.2);
+  color: #ffaa00;
+  border: 1px solid #ffaa00;
+}
+
+.mitigation-card h4 {
+  font-size: 1.2rem;
+  color: #00ffff;
+  margin-bottom: 10px;
+}
+
+.mitigation-desc {
+  font-size: 0.95rem;
+  color: #e8edf4;
+  line-height: 1.6;
+  margin-bottom: 15px;
+}
+
+.mitigation-coverage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.coverage-bar {
+  flex: 1;
+  height: 8px;
+  background: rgba(0, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.coverage-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #00ffff, #00ff88);
+  border-radius: 4px;
+}
+
+.coverage-percent {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #00ffff;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.mitigation-techniques {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 15px;
+  border-top: 1px solid rgba(0, 255, 255, 0.1);
+}
+
+.mitigation-tag {
+  background: rgba(0, 240, 255, 0.1);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  color: #00ffff;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.loading, .error {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 400px;
+  font-size: 1.2rem;
+}
+
+.error { color: var(--accent-red); }

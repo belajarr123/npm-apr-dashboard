@@ -1,0 +1,6 @@
+/* Layout is handled by App.css, this file is for any layout-specific overrides */
+
+/* fadeIn dan slideUp dihapus — keduanya re-trigger setiap React re-render
+   (triggered oleh react-query refetch interval 30s) sehingga menyebabkan
+   content berkedip opacity 0 → 1 secara periodik. */
+

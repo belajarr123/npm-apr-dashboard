@@ -1,0 +1,1013 @@
+package repository
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+
+	"github.com/opensearch-project/opensearch-go/v2"
+	"backend/internal/flow-analysis/model"
+)
+
+type FlowAnalysisRepositoryImpl struct {
+	osClient *opensearch.Client
+}
+
+func NewFlowAnalysisRepository(osClient *opensearch.Client) FlowAnalysisRepository {
+	return &FlowAnalysisRepositoryImpl{osClient: osClient}
+}
+
+// ========== Helper Functions ==========
+
+func trToGte(tr model.TimeRange) string {
+	switch tr {
+	case model.TimeRange1H:
+		return "now-1h"
+	case model.TimeRange6H:
+		return "now-6h"
+	case model.TimeRange24H:
+		return "now-24h"
+	case model.TimeRange7D:
+		return "now-7d"
+	case model.TimeRange30D:
+		return "now-30d"
+	default:
+		return "now-1h"
+	}
+}
+
+func trPrevBounds(tr model.TimeRange) (string, string) {
+	switch tr {
+	case model.TimeRange1H:
+		return "now-2h", "now-1h"
+	case model.TimeRange6H:
+		return "now-12h", "now-6h"
+	case model.TimeRange24H:
+		return "now-48h", "now-24h"
+	case model.TimeRange7D:
+		return "now-14d", "now-7d"
+	case model.TimeRange30D:
+		return "now-60d", "now-30d"
+	default:
+		return "now-2h", "now-1h"
+	}
+}
+
+func histogramInterval(tr model.TimeRange) string {
+	switch tr {
+	case model.TimeRange1H:
+		return "5m"
+	case model.TimeRange6H:
+		return "15m"
+	case model.TimeRange24H:
+		return "1h"
+	case model.TimeRange7D:
+		return "6h"
+	case model.TimeRange30D:
+		return "1d"
+	default:
+		return "5m"
+	}
+}
+
+func getIntervalSeconds(tr model.TimeRange) int {
+	switch tr {
+	case model.TimeRange1H:
+		return 300 // 5m
+	case model.TimeRange6H:
+		return 900 // 15m
+	case model.TimeRange24H:
+		return 3600 // 1h
+	case model.TimeRange7D:
+		return 21600 // 6h
+	case model.TimeRange30D:
+		return 86400 // 1d
+	default:
+		return 300
+	}
+}
+
+func (r *FlowAnalysisRepositoryImpl) executeQuery(ctx context.Context, query map[string]interface{}, index string) (map[string]interface{}, error) {
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(query); err != nil {
+		return nil, fmt.Errorf("error encoding query: %w", err)
+	}
+
+	res, err := r.osClient.Search(
+		r.osClient.Search.WithContext(ctx),
+		r.osClient.Search.WithIndex(index),
+		r.osClient.Search.WithBody(&buf),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("error executing search: %w", err)
+	}
+	defer res.Body.Close()
+
+	if res.IsError() {
+		body, _ := io.ReadAll(res.Body)
+		return nil, fmt.Errorf("search error: %s - %s", res.Status(), string(body))
+	}
+
+	var result map[string]interface{}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("error parsing response: %w", err)
+	}
+	return result, nil
+}
+
+func extractBuckets(result map[string]interface{}, aggName string) []interface{} {
+	aggs, ok := result["aggregations"].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	agg, ok := aggs[aggName].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	buckets, _ := agg["buckets"].([]interface{})
+	return buckets
+}
+
+func getMetricValue(bucket map[string]interface{}, metricName string) float64 {
+	if bucket == nil {
+		return 0
+	}
+	metric, ok := bucket[metricName].(map[string]interface{})
+	if !ok {
+		return 0
+	}
+	if val, ok := metric["value"].(float64); ok {
+		return val
+	}
+	return 0
+}
+
+func formatBytes(bytes int64) string {
+	const unit = 1024
+	if bytes < unit {
+		return fmt.Sprintf("%d B", bytes)
+	}
+	div, exp := int64(unit), 0
+	for n := bytes / unit; n >= unit; n /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB", float64(bytes)/float64(div), "KMGTPE"[exp])
+}
+
+func getFloat(m map[string]interface{}, key string) float64 {
+	if m == nil {
+		return 0
+	}
+	v, _ := m[key].(float64)
+	return v
+}
+
+func getString(m map[string]interface{}, key string) string {
+	if m == nil {
+		return ""
+	}
+	v, _ := m[key].(string)
+	return v
+}
+
+func roundTo(val float64, precision int) float64 {
+	ratio := 1.0
+	for i := 0; i < precision; i++ {
+		ratio *= 10
+	}
+	return float64(int(val*ratio+0.5)) / ratio
+}
+
+// ========== Repository Methods ==========
+
+func (r *FlowAnalysisRepositoryImpl) GetFlowStats(ctx context.Context, tr model.TimeRange) (*model.FlowStats, error) {
+	prevGte, prevLte := trPrevBounds(tr)
+
+	// Current period query
+	queryCurrent := map[string]interface{}{
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": []interface{}{
+					map[string]interface{}{
+						"range": map[string]interface{}{
+							"@timestamp": map[string]interface{}{"gte": trToGte(tr), "lte": "now"},
+						},
+					},
+					map[string]interface{}{
+						"term": map[string]interface{}{
+							"event_type": "flow",
+						},
+					},
+				},
+			},
+		},
+		"size": 0,
+		"aggs": map[string]interface{}{
+			"flow_count": map[string]interface{}{
+				"value_count": map[string]interface{}{
+					"field": "event_type",
+				},
+			},
+			"total_bytes": map[string]interface{}{
+				"sum": map[string]interface{}{
+					"script": map[string]interface{}{
+						"source": "(doc['flow.bytes_toclient'].size() > 0 ? doc['flow.bytes_toclient'].value : 0) + (doc['flow.bytes_toserver'].size() > 0 ? doc['flow.bytes_toserver'].value : 0)",
+					},
+				},
+			},
+			"avg_duration": map[string]interface{}{
+				"avg": map[string]interface{}{
+					"field": "flow.age",
+				},
+			},
+		},
+	}
+
+	// Previous period query
+	queryPrev := map[string]interface{}{
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": []interface{}{
+					map[string]interface{}{
+						"range": map[string]interface{}{
+							"@timestamp": map[string]interface{}{"gte": prevGte, "lte": prevLte},
+						},
+					},
+					map[string]interface{}{
+						"term": map[string]interface{}{
+							"event_type": "flow",
+						},
+					},
+				},
+			},
+		},
+		"size": 0,
+		"aggs": map[string]interface{}{
+			"flow_count": map[string]interface{}{
+				"value_count": map[string]interface{}{
+					"field": "event_type",
+				},
+			},
+			"total_bytes": map[string]interface{}{
+				"sum": map[string]interface{}{
+					"script": map[string]interface{}{
+						"source": "(doc['flow.bytes_toclient'].size() > 0 ? doc['flow.bytes_toclient'].value : 0) + (doc['flow.bytes_toserver'].size() > 0 ? doc['flow.bytes_toserver'].value : 0)",
+					},
+				},
+			},
+			"avg_duration": map[string]interface{}{
+				"avg": map[string]interface{}{
+					"field": "flow.age",
+				},
+			},
+		},
+	}
+
+	resCurr, err := r.executeQuery(ctx, queryCurrent, "s1-engine2-*")
+	if err != nil {
+		return nil, err
+	}
+
+	resPrev, err := r.executeQuery(ctx, queryPrev, "s1-engine2-*")
+	if err != nil {
+		return nil, err
+	}
+
+	// Parse current period
+	currAggs, _ := resCurr["aggregations"].(map[string]interface{})
+	flowCount := int64(getMetricValue(currAggs, "flow_count"))
+	totalBytes := int64(getMetricValue(currAggs, "total_bytes"))
+	avgDuration := getMetricValue(currAggs, "avg_duration")
+
+	// Calculate flows per second
+	var durationSeconds float64
+	switch tr {
+	case model.TimeRange1H:
+		durationSeconds = 3600
+	case model.TimeRange6H:
+		durationSeconds = 21600
+	case model.TimeRange24H:
+		durationSeconds = 86400
+	case model.TimeRange7D:
+		durationSeconds = 604800
+	case model.TimeRange30D:
+		durationSeconds = 2592000
+	default:
+		durationSeconds = 3600
+	}
+	flowsPerSec := float64(flowCount) / durationSeconds
+
+	// Parse previous period
+	prevAggs, _ := resPrev["aggregations"].(map[string]interface{})
+	prevFlowCount := int64(getMetricValue(prevAggs, "flow_count"))
+	prevTotalBytes := int64(getMetricValue(prevAggs, "total_bytes"))
+	prevAvgDuration := getMetricValue(prevAggs, "avg_duration")
+	prevFlowsPerSec := float64(prevFlowCount) / durationSeconds
+
+	// Calculate changes
+	flowsChange := flowCount - prevFlowCount
+	flowsPerSecChange := flowsPerSec - prevFlowsPerSec
+	avgDurationChange := avgDuration - prevAvgDuration
+	totalTrafficChange := totalBytes - prevTotalBytes
+
+	return &model.FlowStats{
+		ActiveFlows:        flowCount,
+		FlowsPerSecond:     flowsPerSec,
+		AvgFlowDuration:    avgDuration,
+		TotalTrafficBytes:  totalBytes,
+		ActiveFlowsChange:  flowsChange,
+		FlowsPerSecChange:  flowsPerSecChange,
+		AvgDurationChange:  avgDurationChange,
+		TotalTrafficChange: totalTrafficChange,
+	}, nil
+}
+
+func (r *FlowAnalysisRepositoryImpl) GetFlowTimeline(ctx context.Context, tr model.TimeRange) ([]model.FlowTimelinePoint, error) {
+	query := map[string]interface{}{
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": []interface{}{
+					map[string]interface{}{
+						"range": map[string]interface{}{
+							"@timestamp": map[string]interface{}{"gte": trToGte(tr), "lte": "now"},
+						},
+					},
+					map[string]interface{}{
+						"term": map[string]interface{}{
+							"event_type": "flow",
+						},
+					},
+				},
+			},
+		},
+		"size": 0,
+		"aggs": map[string]interface{}{
+			"timeline": map[string]interface{}{
+				"date_histogram": map[string]interface{}{
+					"field":    "@timestamp",
+					"interval": histogramInterval(tr),
+				},
+				"aggs": map[string]interface{}{
+					"flow_count": map[string]interface{}{
+						"value_count": map[string]interface{}{
+							"field": "event_type",
+						},
+					},
+					"bytes_count": map[string]interface{}{
+						"sum": map[string]interface{}{
+							"script": map[string]interface{}{
+								"source": "(doc['flow.bytes_toclient'].size() > 0 ? doc['flow.bytes_toclient'].value : 0) + (doc['flow.bytes_toserver'].size() > 0 ? doc['flow.bytes_toserver'].value : 0)",
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	result, err := r.executeQuery(ctx, query, "s1-engine2-*")
+	if err != nil {
+		return nil, err
+	}
+
+	buckets := extractBuckets(result, "timeline")
+	timeline := make([]model.FlowTimelinePoint, 0, len(buckets))
+	intervalSec := getIntervalSeconds(tr)
+
+	for _, b := range buckets {
+		bucket, _ := b.(map[string]interface{})
+		timestamp, _ := bucket["key_as_string"].(string)
+		flowCount := int64(getMetricValue(bucket, "flow_count"))
+		bytesCount := int64(getMetricValue(bucket, "bytes_count"))
+		flowsPerSec := float64(flowCount) / float64(intervalSec)
+
+		timeline = append(timeline, model.FlowTimelinePoint{
+			Timestamp:   timestamp,
+			FlowCount:   flowCount,
+			BytesCount:  bytesCount,
+			FlowsPerSec: flowsPerSec,
+		})
+	}
+
+	return timeline, nil
+}
+
+func (r *FlowAnalysisRepositoryImpl) GetActiveFlows(ctx context.Context, limit int, filter string) ([]model.ActiveFlow, error) {
+	mustFilters := []interface{}{
+		map[string]interface{}{
+			"range": map[string]interface{}{
+				"@timestamp": map[string]interface{}{
+					"gte": "now-5m",
+				},
+			},
+		},
+		map[string]interface{}{
+			"term": map[string]interface{}{
+				"event_type": "flow",
+			},
+		},
+	}
+
+	// Add optional filter if provided
+	if filter != "" {
+		mustFilters = append(mustFilters, map[string]interface{}{
+			"query_string": map[string]interface{}{
+				"query": filter,
+			},
+		})
+	}
+
+	query := map[string]interface{}{
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": mustFilters,
+			},
+		},
+		"size": limit,
+		"sort": []interface{}{
+			map[string]interface{}{
+				"@timestamp": map[string]interface{}{
+					"order": "desc",
+				},
+			},
+		},
+	}
+
+	result, err := r.executeQuery(ctx, query, "s1-engine2-*")
+	if err != nil {
+		return nil, err
+	}
+
+	hits, _ := result["hits"].(map[string]interface{})
+	hitsList, _ := hits["hits"].([]interface{})
+	flows := make([]model.ActiveFlow, 0, len(hitsList))
+
+	for _, hit := range hitsList {
+		h, _ := hit.(map[string]interface{})
+		source, _ := h["_source"].(map[string]interface{})
+
+		srcIP, _ := source["src_ip"].(string)
+		destIP, _ := source["dest_ip"].(string)
+		proto, _ := source["proto"].(string)
+		
+		srcPort := 0
+		if sp, ok := source["src_port"].(float64); ok {
+			srcPort = int(sp)
+		}
+		
+		destPort := 0
+		if dp, ok := source["dest_port"].(float64); ok {
+			destPort = int(dp)
+		}
+
+		flowData, _ := source["flow"].(map[string]interface{})
+		bytesIn := int64(0)
+		bytesOut := int64(0)
+		pktsIn := int64(0)
+		pktsOut := int64(0)
+		duration := 0.0
+		startTime := ""
+
+		if val, ok := flowData["bytes_toclient"].(float64); ok {
+			bytesIn = int64(val)
+		}
+		if val, ok := flowData["bytes_toserver"].(float64); ok {
+			bytesOut = int64(val)
+		}
+		if val, ok := flowData["pkts_toclient"].(float64); ok {
+			pktsIn = int64(val)
+		}
+		if val, ok := flowData["pkts_toserver"].(float64); ok {
+			pktsOut = int64(val)
+		}
+		if val, ok := flowData["age"].(float64); ok {
+			duration = val
+		}
+		if val, ok := flowData["start"].(string); ok {
+			startTime = val
+		}
+
+		totalBytes := bytesIn + bytesOut
+		volume := formatBytes(totalBytes)
+
+		flows = append(flows, model.ActiveFlow{
+			SourceIP:   srcIP,
+			DestIP:     destIP,
+			Protocol:   proto,
+			SourcePort: srcPort,
+			DestPort:   destPort,
+			Bytes:      totalBytes,
+			Packets:    pktsIn + pktsOut,
+			Duration:   duration,
+			StartTime:  startTime,
+			Volume:     volume,
+		})
+	}
+
+	return flows, nil
+}
+
+// Continuing with remaining functions...
+// (GetSizeDistribution, GetDurationDistribution, GetTopSources, GetTopDestPorts, 
+//  GetFlowPatterns, GetDirectionDistribution, GetStatsSummary)
+// Copy implementations from REPOSITORY_REMAINING_FUNCTIONS.md
+
+func (r *FlowAnalysisRepositoryImpl) GetSizeDistribution(ctx context.Context, tr model.TimeRange) ([]model.FlowDistribution, error) {
+	query := map[string]interface{}{
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": []interface{}{
+					map[string]interface{}{
+						"range": map[string]interface{}{
+							"@timestamp": map[string]interface{}{"gte": trToGte(tr), "lte": "now"},
+						},
+					},
+					map[string]interface{}{
+						"term": map[string]interface{}{
+							"event_type": "flow",
+						},
+					},
+				},
+			},
+		},
+		"size": 0,
+		"aggs": map[string]interface{}{
+			"size_ranges": map[string]interface{}{
+				"range": map[string]interface{}{
+					"script": map[string]interface{}{
+						"source": "(doc['flow.bytes_toclient'].size() > 0 ? doc['flow.bytes_toclient'].value : 0) + (doc['flow.bytes_toserver'].size() > 0 ? doc['flow.bytes_toserver'].value : 0)",
+					},
+					"ranges": []interface{}{
+						map[string]interface{}{"to": 1024, "key": "< 1 KB"},
+						map[string]interface{}{"from": 1024, "to": 10240, "key": "1-10 KB"},
+						map[string]interface{}{"from": 10240, "to": 102400, "key": "10-100 KB"},
+						map[string]interface{}{"from": 102400, "to": 1048576, "key": "100 KB - 1 MB"},
+						map[string]interface{}{"from": 1048576, "key": "> 1 MB"},
+					},
+				},
+			},
+		},
+	}
+
+	result, err := r.executeQuery(ctx, query, "s1-engine2-*")
+	if err != nil {
+		return nil, err
+	}
+
+	buckets := extractBuckets(result, "size_ranges")
+	total := int64(0)
+	distributions := make([]model.FlowDistribution, 0, len(buckets))
+
+	for _, b := range buckets {
+		bucket, _ := b.(map[string]interface{})
+		count := int64(getFloat(bucket, "doc_count"))
+		total += count
+	}
+
+	for _, b := range buckets {
+		bucket, _ := b.(map[string]interface{})
+		category := getString(bucket, "key")
+		count := int64(getFloat(bucket, "doc_count"))
+		percent := 0.0
+		if total > 0 {
+			percent = (float64(count) / float64(total)) * 100
+		}
+
+		distributions = append(distributions, model.FlowDistribution{
+			Category: category,
+			Count:    count,
+			Percent:  roundTo(percent, 2),
+		})
+	}
+
+	return distributions, nil
+}
+
+func (r *FlowAnalysisRepositoryImpl) GetDurationDistribution(ctx context.Context, tr model.TimeRange) ([]model.FlowDistribution, error) {
+	query := map[string]interface{}{
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": []interface{}{
+					map[string]interface{}{
+						"range": map[string]interface{}{
+							"@timestamp": map[string]interface{}{"gte": trToGte(tr), "lte": "now"},
+						},
+					},
+					map[string]interface{}{
+						"term": map[string]interface{}{
+							"event_type": "flow",
+						},
+					},
+				},
+			},
+		},
+		"size": 0,
+		"aggs": map[string]interface{}{
+			"duration_ranges": map[string]interface{}{
+				"range": map[string]interface{}{
+					"field": "flow.age",
+					"ranges": []interface{}{
+						map[string]interface{}{"to": 1, "key": "< 1s"},
+						map[string]interface{}{"from": 1, "to": 10, "key": "1-10s"},
+						map[string]interface{}{"from": 10, "to": 60, "key": "10-60s"},
+						map[string]interface{}{"from": 60, "to": 300, "key": "1-5 min"},
+						map[string]interface{}{"from": 300, "key": "> 5 min"},
+					},
+				},
+			},
+		},
+	}
+
+	result, err := r.executeQuery(ctx, query, "s1-engine2-*")
+	if err != nil {
+		return nil, err
+	}
+
+	buckets := extractBuckets(result, "duration_ranges")
+	total := int64(0)
+	distributions := make([]model.FlowDistribution, 0, len(buckets))
+
+	for _, b := range buckets {
+		bucket, _ := b.(map[string]interface{})
+		count := int64(getFloat(bucket, "doc_count"))
+		total += count
+	}
+
+	for _, b := range buckets {
+		bucket, _ := b.(map[string]interface{})
+		category := getString(bucket, "key")
+		count := int64(getFloat(bucket, "doc_count"))
+		percent := 0.0
+		if total > 0 {
+			percent = (float64(count) / float64(total)) * 100
+		}
+
+		distributions = append(distributions, model.FlowDistribution{
+			Category: category,
+			Count:    count,
+			Percent:  roundTo(percent, 2),
+		})
+	}
+
+	return distributions, nil
+}
+
+func (r *FlowAnalysisRepositoryImpl) GetTopSources(ctx context.Context, tr model.TimeRange, topN int) ([]model.TopSource, error) {
+	query := map[string]interface{}{
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": []interface{}{
+					map[string]interface{}{
+						"range": map[string]interface{}{
+							"@timestamp": map[string]interface{}{"gte": trToGte(tr), "lte": "now"},
+						},
+					},
+					map[string]interface{}{
+						"term": map[string]interface{}{
+							"event_type": "flow",
+						},
+					},
+				},
+			},
+		},
+		"size": 0,
+		"aggs": map[string]interface{}{
+			"top_sources": map[string]interface{}{
+				"terms": map[string]interface{}{
+					"field": "src_ip.keyword",
+					"size":  topN,
+					"order": map[string]interface{}{
+						"total_bytes": "desc",
+					},
+				},
+				"aggs": map[string]interface{}{
+					"flow_count": map[string]interface{}{
+						"value_count": map[string]interface{}{
+							"field": "event_type",
+						},
+					},
+					"total_bytes": map[string]interface{}{
+						"sum": map[string]interface{}{
+							"script": map[string]interface{}{
+								"source": "(doc['flow.bytes_toclient'].size() > 0 ? doc['flow.bytes_toclient'].value : 0) + (doc['flow.bytes_toserver'].size() > 0 ? doc['flow.bytes_toserver'].value : 0)",
+							},
+						},
+					},
+					"avg_duration": map[string]interface{}{
+						"avg": map[string]interface{}{
+							"field": "flow.age",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	result, err := r.executeQuery(ctx, query, "s1-engine2-*")
+	if err != nil {
+		return nil, err
+	}
+
+	buckets := extractBuckets(result, "top_sources")
+	sources := make([]model.TopSource, 0, len(buckets))
+
+	for i, b := range buckets {
+		bucket, _ := b.(map[string]interface{})
+		sourceIP := getString(bucket, "key")
+		flowCount := int64(getMetricValue(bucket, "flow_count"))
+		totalBytes := int64(getMetricValue(bucket, "total_bytes"))
+		avgDuration := getMetricValue(bucket, "avg_duration")
+
+		hostname := fmt.Sprintf("host-%s", sourceIP)
+		if len(sourceIP) > 3 {
+			hostname = fmt.Sprintf("host-%s", sourceIP[len(sourceIP)-3:])
+		}
+
+		sources = append(sources, model.TopSource{
+			Rank:        i + 1,
+			SourceIP:    sourceIP,
+			Hostname:    hostname,
+			FlowCount:   flowCount,
+			TotalBytes:  totalBytes,
+			AvgDuration: roundTo(avgDuration, 2),
+		})
+	}
+
+	return sources, nil
+}
+
+func (r *FlowAnalysisRepositoryImpl) GetTopDestPorts(ctx context.Context, tr model.TimeRange, topN int) ([]model.TopDestPort, error) {
+	portToService := map[int]string{
+		80:    "HTTP",
+		443:   "HTTPS",
+		22:    "SSH",
+		21:    "FTP",
+		25:    "SMTP",
+		53:    "DNS",
+		3306:  "MySQL",
+		5432:  "PostgreSQL",
+		6379:  "Redis",
+		27017: "MongoDB",
+		8080:  "HTTP-Alt",
+		8443:  "HTTPS-Alt",
+	}
+
+	query := map[string]interface{}{
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": []interface{}{
+					map[string]interface{}{
+						"range": map[string]interface{}{
+							"@timestamp": map[string]interface{}{"gte": trToGte(tr), "lte": "now"},
+						},
+					},
+					map[string]interface{}{
+						"term": map[string]interface{}{
+							"event_type": "flow",
+						},
+					},
+				},
+			},
+		},
+		"size": 0,
+		"aggs": map[string]interface{}{
+			"top_ports": map[string]interface{}{
+				"terms": map[string]interface{}{
+					"field": "dest_port",
+					"size":  topN,
+					"order": map[string]interface{}{
+						"total_bytes": "desc",
+					},
+				},
+				"aggs": map[string]interface{}{
+					"flow_count": map[string]interface{}{
+						"value_count": map[string]interface{}{
+							"field": "event_type",
+						},
+					},
+					"total_bytes": map[string]interface{}{
+						"sum": map[string]interface{}{
+							"script": map[string]interface{}{
+								"source": "(doc['flow.bytes_toclient'].size() > 0 ? doc['flow.bytes_toclient'].value : 0) + (doc['flow.bytes_toserver'].size() > 0 ? doc['flow.bytes_toserver'].value : 0)",
+							},
+						},
+					},
+				},
+			},
+			"total_traffic": map[string]interface{}{
+				"sum": map[string]interface{}{
+					"script": map[string]interface{}{
+						"source": "(doc['flow.bytes_toclient'].size() > 0 ? doc['flow.bytes_toclient'].value : 0) + (doc['flow.bytes_toserver'].size() > 0 ? doc['flow.bytes_toserver'].value : 0)",
+					},
+				},
+			},
+		},
+	}
+
+	result, err := r.executeQuery(ctx, query, "s1-engine2-*")
+	if err != nil {
+		return nil, err
+	}
+
+	aggs, _ := result["aggregations"].(map[string]interface{})
+	totalTraffic := getMetricValue(aggs, "total_traffic")
+
+	buckets := extractBuckets(result, "top_ports")
+	ports := make([]model.TopDestPort, 0, len(buckets))
+
+	for _, b := range buckets {
+		bucket, _ := b.(map[string]interface{})
+		port := int(getFloat(bucket, "key"))
+		service, ok := portToService[port]
+		if !ok {
+			service = fmt.Sprintf("Port %d", port)
+		}
+
+		flowCount := int64(getMetricValue(bucket, "flow_count"))
+		totalBytes := int64(getMetricValue(bucket, "total_bytes"))
+		trafficPercent := 0.0
+		if totalTraffic > 0 {
+			trafficPercent = (float64(totalBytes) / totalTraffic) * 100
+		}
+
+		ports = append(ports, model.TopDestPort{
+			Port:           port,
+			Service:        service,
+			FlowCount:      flowCount,
+			TotalBytes:     totalBytes,
+			TrafficPercent: roundTo(trafficPercent, 2),
+		})
+	}
+
+	return ports, nil
+}
+
+func (r *FlowAnalysisRepositoryImpl) GetFlowPatterns(ctx context.Context, tr model.TimeRange) ([]model.FlowPattern, error) {
+	query := map[string]interface{}{
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": []interface{}{
+					map[string]interface{}{
+						"range": map[string]interface{}{
+							"@timestamp": map[string]interface{}{"gte": trToGte(tr), "lte": "now"},
+						},
+					},
+					map[string]interface{}{
+						"term": map[string]interface{}{
+							"event_type": "flow",
+						},
+					},
+				},
+			},
+		},
+		"size": 0,
+		"aggs": map[string]interface{}{
+			"protocols": map[string]interface{}{
+				"terms": map[string]interface{}{
+					"field": "proto.keyword",
+					"size":  10,
+				},
+			},
+		},
+	}
+
+	result, err := r.executeQuery(ctx, query, "s1-engine2-*")
+	if err != nil {
+		return nil, err
+	}
+
+	buckets := extractBuckets(result, "protocols")
+	total := int64(0)
+	patterns := make([]model.FlowPattern, 0, len(buckets))
+
+	for _, b := range buckets {
+		bucket, _ := b.(map[string]interface{})
+		count := int64(getFloat(bucket, "doc_count"))
+		total += count
+	}
+
+	for _, b := range buckets {
+		bucket, _ := b.(map[string]interface{})
+		patternType := getString(bucket, "key")
+		count := int64(getFloat(bucket, "doc_count"))
+		percentage := 0.0
+		if total > 0 {
+			percentage = (float64(count) / float64(total)) * 100
+		}
+
+		patterns = append(patterns, model.FlowPattern{
+			PatternType: patternType,
+			FlowCount:   count,
+			Percentage:  roundTo(percentage, 2),
+		})
+	}
+
+	return patterns, nil
+}
+
+func (r *FlowAnalysisRepositoryImpl) GetDirectionDistribution(ctx context.Context, tr model.TimeRange) ([]model.FlowDirection, error) {
+	query := map[string]interface{}{
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": []interface{}{
+					map[string]interface{}{
+						"range": map[string]interface{}{
+							"@timestamp": map[string]interface{}{"gte": trToGte(tr), "lte": "now"},
+						},
+					},
+					map[string]interface{}{
+						"term": map[string]interface{}{
+							"event_type": "flow",
+						},
+					},
+				},
+			},
+		},
+		"size": 0,
+		"aggs": map[string]interface{}{
+			"directions": map[string]interface{}{
+				"terms": map[string]interface{}{
+					"field": "network.direction.keyword",
+					"size":  10,
+				},
+			},
+		},
+	}
+
+	result, err := r.executeQuery(ctx, query, "s1-engine2-*")
+	if err != nil {
+		return nil, err
+	}
+
+	buckets := extractBuckets(result, "directions")
+	total := int64(0)
+	directions := make([]model.FlowDirection, 0, len(buckets))
+
+	for _, b := range buckets {
+		bucket, _ := b.(map[string]interface{})
+		count := int64(getFloat(bucket, "doc_count"))
+		total += count
+	}
+
+	for _, b := range buckets {
+		bucket, _ := b.(map[string]interface{})
+		direction := getString(bucket, "key")
+		count := int64(getFloat(bucket, "doc_count"))
+		percent := 0.0
+		if total > 0 {
+			percent = (float64(count) / float64(total)) * 100
+		}
+
+		directions = append(directions, model.FlowDirection{
+			Direction: direction,
+			FlowCount: count,
+			Percent:   roundTo(percent, 2),
+		})
+	}
+
+	return directions, nil
+}
+
+func (r *FlowAnalysisRepositoryImpl) GetStatsSummary(ctx context.Context) ([]model.FlowStatsSummary, error) {
+	stats1h, _ := r.GetFlowStats(ctx, model.TimeRange1H)
+	stats24h, _ := r.GetFlowStats(ctx, model.TimeRange24H)
+
+	if stats1h == nil {
+		stats1h = &model.FlowStats{}
+	}
+	if stats24h == nil {
+		stats24h = &model.FlowStats{}
+	}
+
+	summary := []model.FlowStatsSummary{
+		{
+			Metric:        "Active Flows",
+			CurrentValue:  fmt.Sprintf("%d", stats1h.ActiveFlows),
+			OneHourAvg:    fmt.Sprintf("%d", stats1h.ActiveFlows),
+			TwentyFourAvg: fmt.Sprintf("%d", stats24h.ActiveFlows),
+		},
+		{
+			Metric:        "Flows/Second",
+			CurrentValue:  fmt.Sprintf("%.2f", stats1h.FlowsPerSecond),
+			OneHourAvg:    fmt.Sprintf("%.2f", stats1h.FlowsPerSecond),
+			TwentyFourAvg: fmt.Sprintf("%.2f", stats24h.FlowsPerSecond),
+		},
+		{
+			Metric:        "Avg Duration",
+			CurrentValue:  fmt.Sprintf("%.2fs", stats1h.AvgFlowDuration),
+			OneHourAvg:    fmt.Sprintf("%.2fs", stats1h.AvgFlowDuration),
+			TwentyFourAvg: fmt.Sprintf("%.2fs", stats24h.AvgFlowDuration),
+		},
+		{
+			Metric:        "Total Traffic",
+			CurrentValue:  formatBytes(stats1h.TotalTrafficBytes),
+			OneHourAvg:    formatBytes(stats1h.TotalTrafficBytes),
+			TwentyFourAvg: formatBytes(stats24h.TotalTrafficBytes),
+		},
+	}
+
+	return summary, nil
+}

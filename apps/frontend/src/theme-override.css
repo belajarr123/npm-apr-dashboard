@@ -1,0 +1,269 @@
+/* ============================================================================
+   THEME OVERRIDE - Force apply theme to existing elements
+   ============================================================================ */
+
+/* Force apply theme to body and root.
+   These must match --bg-primary defaults to avoid flash-of-wrong-background on load. */
+html {
+  background-color: var(--bg-primary) !important;
+  /* scrollbar-gutter is set in App.css */
+}
+
+body,
+html {
+  background-color: var(--bg-primary) !important;
+  color: var(--text-primary) !important;
+}
+
+/* App container */
+.app-container {
+  background-color: var(--bg-primary) !important;
+}
+
+/* Main content area */
+.main-content {
+  background-color: var(--bg-primary) !important;
+}
+
+.content-area {
+  background-color: var(--bg-primary) !important;
+}
+
+/* Cards and panels */
+.card,
+.panel,
+.dashboard-card,
+.metric-card,
+.chart-card,
+.table-card,
+.stats-card {
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Headers and titles */
+h1, h2, h3, h4, h5, h6 {
+  color: var(--text-primary) !important;
+}
+
+/* Paragraphs and text */
+p, span, div {
+  color: var(--text-primary);
+}
+
+/* Borders */
+.border,
+[class*="border-"] {
+  border-color: var(--border-color) !important;
+}
+
+/* Backgrounds with cyber/dark classes */
+.bg-dark,
+.bg-cyber,
+.bg-cyber-dark,
+.cyber-bg {
+  background-color: var(--bg-cyber-dark) !important;
+}
+
+.bg-secondary {
+  background-color: var(--bg-secondary) !important;
+}
+
+/* Sidebar */
+.sidebar,
+.app-sidebar,
+[class*="sidebar"] {
+  background-color: var(--bg-cyber-dark) !important;
+  border-color: var(--border-color) !important;
+}
+
+/* Header */
+header,
+.header,
+.app-header {
+  background-color: var(--bg-cyber-dark) !important;
+  border-color: var(--border-color) !important;
+}
+
+/* Tables */
+table {
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+}
+
+th {
+  background-color: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-color) !important;
+}
+
+td {
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-color) !important;
+}
+
+tr:hover td {
+  background-color: var(--bg-card-hover) !important;
+}
+
+/* Inputs */
+input,
+select,
+textarea {
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-primary) !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted) !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent-primary) !important;
+  outline-color: var(--accent-primary) !important;
+}
+
+/* Buttons */
+button {
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+
+button:hover {
+  background-color: var(--hover-bg);
+}
+
+/* Links */
+a {
+  color: var(--accent-primary);
+}
+
+a:hover {
+  color: var(--accent-primary);
+  opacity: 0.8;
+}
+
+/* Dropdown menus */
+.dropdown,
+.menu,
+[role="menu"] {
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-color) !important;
+}
+
+.dropdown-item,
+.menu-item {
+  color: var(--text-primary) !important;
+}
+
+.dropdown-item:hover,
+.menu-item:hover {
+  background-color: var(--hover-bg) !important;
+}
+
+/* Modal/Dialog */
+.modal,
+.dialog,
+[role="dialog"] {
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-primary) !important;
+}
+
+.modal-backdrop,
+.overlay {
+  background-color: rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Toast/Alert */
+.alert,
+.toast,
+.notification {
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Charts (if using canvas) */
+canvas {
+  background-color: transparent !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--text-muted);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary);
+}
+
+/* Light mode specific overrides */
+[data-theme='light'] {
+  /* Ensure cyber-bg is light in light mode */
+  .cyber-bg {
+    background: linear-gradient(135deg, #e0f2fe 0%, #ddd6fe 100%) !important;
+    opacity: 0.3 !important;
+  }
+
+  /* Shadow adjustments */
+  .shadow,
+  .shadow-sm,
+  .shadow-md,
+  .shadow-lg {
+    box-shadow: var(--shadow-md) !important;
+  }
+
+  /* Adjust any hardcoded dark colors */
+  .text-white {
+    color: var(--text-primary) !important;
+  }
+
+  .bg-black {
+    background-color: var(--bg-primary) !important;
+  }
+}
+
+/* Dark mode specific overrides */
+[data-theme='dark'] {
+  .cyber-bg {
+    background: radial-gradient(circle at 20% 50%, rgba(0, 217, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(170, 0, 255, 0.1) 0%, transparent 50%) !important;
+  }
+}
+
+/* Smooth transition for theme change — scoped to visual properties only,
+   NOT layout properties (width/height/margin) to prevent reflow-induced shift */
+*, *::before, *::after {
+  transition: background-color 0.3s ease,
+              color 0.3s ease,
+              border-color 0.3s ease,
+              box-shadow 0.3s ease !important;
+}
+
+/* Disable transition on page load */
+.no-transition * {
+  transition: none !important;
+}
+
+/* Force theme application after load */
+[data-theme] {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}

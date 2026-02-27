@@ -1,0 +1,73 @@
+package model
+
+import "time"
+
+type Stats struct {
+	TotalEvents        int64  `json:"total_events"`         // dari hits.total
+	TotalThreats       int64  `json:"total_threats"`        // count alert.signature
+	UniqueIps          int64  `json:"unique_ips"`           // cardinality dest_ip
+	EventsPerHour      float64 `json:"events_per_hour"`     // avg dari date_histogram
+	CriticalIncidents  int64  `json:"critical_incidents"`   // count severity=1 (asumsi critical=1 dari agg)
+	HighIncidents      int64  `json:"high_incidents"`       // count severity=2
+	MediumIncidents    int64  `json:"medium_incidents"`     // count severity=3
+	BlockedIps         int64  `json:"blocked_ips"`          // contoh, agg dari alert.action="blocked"
+	AvgResponseTimeMs  float64 `json:"avg_response_time_ms"` // avg duration
+	NetworkThroughput  float64 `json:"network_throughput_gbps"` // sum flow.bytes_toclient / time
+}
+
+type TimelinePoint struct {
+	Timestamp time.Time `json:"timestamp"`
+	Count     int64     `json:"count"`
+}
+
+type CategoryBucket struct {
+	Key   string `json:"key"`
+	Count int64  `json:"doc_count"`
+}
+
+type SeverityBucket struct {
+	Key   int64 `json:"key"`
+	Count int64 `json:"doc_count"`
+}
+
+type CountryBucket struct {
+	Key   string `json:"key"`
+	Count int64  `json:"doc_count"`
+}
+
+type ProtocolBucket struct {
+	Key   string `json:"key"`
+	Count int64  `json:"doc_count"`
+}
+
+type RecentThreat struct {
+	Timestamp string `json:"timestamp"`
+	Source    string `json:"source"`
+	Alert     string `json:"alert"`
+	Severity  string `json:"severity"`
+	SourceIp  string `json:"source_ip"`
+	DestIp    string `json:"dest_ip"`
+	Status    string `json:"status"`
+}
+
+type TopTalker struct {
+	Rank         int    `json:"rank"`
+	Ip           string `json:"ip"`
+	Hostname     string `json:"hostname"`
+	Connections  int64  `json:"connections"`
+	DataSent     string `json:"data_sent"`
+	DataReceived string `json:"data_received"`
+	RiskScore    int    `json:"risk_score"`
+	RiskLevel    string `json:"risk_level"`
+}
+
+type Overview struct {
+	LastUpdate            string            `json:"last_update"`
+	Stats                 Stats             `json:"stats"`
+	Timeline              []TimelinePoint   `json:"timeline"`
+	ThreatCategories      []CategoryBucket  `json:"threat_categories"`
+	TopCountries          []CountryBucket   `json:"top_countries"`
+	ProtocolDistribution  []ProtocolBucket  `json:"protocol_distribution"`
+	RecentCriticalThreats []RecentThreat    `json:"recent_critical_threats"`
+	TopTalkers            []TopTalker       `json:"top_talkers"`
+}

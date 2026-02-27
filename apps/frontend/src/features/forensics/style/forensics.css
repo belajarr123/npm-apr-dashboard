@@ -1,0 +1,251 @@
+/* ===================================
+   FORENSICS MODULE - STYLES
+   Digital Forensics & Investigation
+   =================================== */
+
+/* Stats Grid */
+.forensics-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.forensics-stat-card {
+    background: linear-gradient(135deg, rgba(20, 30, 60, 0.8), rgba(30, 40, 80, 0.6));
+    border: 1px solid rgba(0, 255, 255, 0.2);
+    border-radius: 16px;
+    padding: 20px;
+    transition: all 0.3s ease;
+}
+
+.forensics-stat-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px rgba(0, 255, 255, 0.2);
+}
+
+/* Tools Grid */
+.forensics-tools-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-top: 15px;
+}
+
+.forensics-tool-card {
+    background: rgba(20, 30, 60, 0.6);
+    border: 1px solid rgba(0, 255, 255, 0.2);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.forensics-tool-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0, 255, 255, 0.3);
+}
+
+.forensics-tool-icon {
+    font-size: 3rem;
+    margin-bottom: 10px;
+}
+
+.forensics-tool-name {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #00ffff;
+    margin-bottom: 8px;
+}
+
+.forensics-tool-desc {
+    font-size: 0.85rem;
+    color: #8891a3;
+    margin-bottom: 12px;
+}
+
+.forensics-tool-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.forensics-tool-badge.active {
+    background: rgba(0, 255, 136, 0.2);
+    color: #00ff88;
+}
+
+.forensics-tool-badge.idle {
+    background: rgba(136, 145, 163, 0.2);
+    color: #8891a3;
+}
+
+/* Timeline */
+.forensics-timeline {
+    padding: 20px 0;
+}
+
+.forensics-timeline-entry {
+    display: flex;
+    gap: 20px;
+    padding: 20px;
+    border-left: 3px solid rgba(0, 255, 255, 0.2);
+    position: relative;
+    margin-left: 80px;
+}
+
+.forensics-timeline-time {
+    position: absolute;
+    left: -80px;
+    font-size: 0.9rem;
+    color: #00ffff;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 600;
+}
+
+.forensics-timeline-marker {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 3px solid;
+    background: #0a0e1a;
+    position: absolute;
+    left: -10px;
+}
+
+.forensics-timeline-marker.artifact { border-color: #ff0066; }
+.forensics-timeline-marker.network { border-color: #00ffff; }
+.forensics-timeline-marker.file { border-color: #ffaa00; }
+.forensics-timeline-marker.registry { border-color: #aa00ff; }
+
+.forensics-timeline-event {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #00ffff;
+    margin-bottom: 5px;
+}
+
+.forensics-timeline-detail {
+    font-size: 0.9rem;
+    color: #e8edf4;
+    margin-bottom: 5px;
+}
+
+.forensics-timeline-evidence {
+    font-size: 0.85rem;
+    color: #8891a3;
+    font-style: italic;
+}
+
+/* Tables */
+.forensics-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.forensics-table thead th {
+    padding: 12px 15px;
+    text-align: left;
+    font-weight: 600;
+    color: #00ffff;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+    border-bottom: 2px solid rgba(0, 255, 255, 0.3);
+}
+
+.forensics-table tbody tr {
+    border-bottom: 1px solid rgba(0, 255, 255, 0.1);
+}
+
+.forensics-table tbody tr:hover {
+    background: rgba(0, 255, 255, 0.05);
+}
+
+.forensics-table tbody td {
+    padding: 12px 15px;
+    color: #e8edf4;
+}
+
+.forensics-table code {
+    background: rgba(0, 255, 255, 0.1);
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    color: #00ffff;
+}
+
+/* Status Badges */
+.forensics-status {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.forensics-status.investigating {
+    background: rgba(255, 170, 0, 0.2);
+    color: #ffaa00;
+}
+
+.forensics-status.complete {
+    background: rgba(0, 255, 136, 0.2);
+    color: #00ff88;
+}
+
+.forensics-status.pending {
+    background: rgba(0, 212, 255, 0.2);
+    color: #00d4ff;
+}
+
+.forensics-verified {
+    color: #00ff88;
+    font-weight: 600;
+}
+
+/* Action Buttons */
+.forensics-action-btn {
+    padding: 6px 16px;
+    background: linear-gradient(135deg, rgba(0, 255, 255, 0.2), rgba(170, 0, 255, 0.2));
+    border: 1px solid rgba(0, 255, 255, 0.3);
+    border-radius: 8px;
+    color: #00ffff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.forensics-action-btn:hover {
+    background: linear-gradient(135deg, rgba(0, 255, 255, 0.3), rgba(170, 0, 255, 0.3));
+    transform: translateY(-2px);
+}
+
+/* Charts */
+.forensics-chart-container {
+    position: relative;
+    height: 280px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .forensics-stats-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .forensics-tools-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .forensics-timeline-entry {
+        margin-left: 60px;
+    }
+    
+    .forensics-timeline-time {
+        left: -60px;
+    }
+}
